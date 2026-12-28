@@ -38,9 +38,9 @@ export function registerPhotosRoutes(app: FastifyInstance, service: PhotosServic
       viewportHeight: query.h,
     });
     return reply
-      .type('image/jpeg')
+      .type(image.contentType ?? 'image/jpeg')
       .header('Content-Length', image.size)
-      .header('Cache-Control', 'public, max-age=31536000, immutable')
+      .header('Cache-Control', image.cacheControl ?? 'public, max-age=31536000, immutable')
       .header('X-Content-Type-Options', 'nosniff')
       .send(image.stream);
   });

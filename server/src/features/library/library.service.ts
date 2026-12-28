@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdir, realpath, stat } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import exifr from 'exifr';
 import sharp from 'sharp';
@@ -9,6 +9,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../shared/erro
 import { eventBus } from '../../shared/events.js';
 import { isInside, normalizeRelativePath, resolvePhotoPath, toPosixPath } from '../../shared/paths.js';
 import type { SettingsService } from '../settings/settings.service.js';
+import { decodeBmp } from '../photos/bmp.js';
 
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.tif', '.tiff', '.bmp', '.gif', '.heic', '.heif']);
 const IGNORED_DIRECTORIES = new Set(['@eaDir', '#recycle', '.git', 'node_modules', '$RECYCLE.BIN', 'System Volume Information']);
@@ -292,10 +293,16 @@ export class LibraryService {
     let height = 0;
     let exif: ExifMetadata | undefined;
     try {
-      const metadata = await sharp(entry.absolutePath, { limitInputPixels: 1_000_000_000 }).metadata();
-      width = metadata.width ?? 0;
-      height = metadata.height ?? 0;
-      if (metadata.orientation && metadata.orientation >= 5) [width, height] = [height, width];
+      if (entry.extension === 'bmp') {
+        const bitmap = decodeBmp(await readFile(entry.absolutePath));
+        width = bitmap.width;
+        height = bitmap.height;
+      } else {
+        const metadata = await sharp(entry.absolutePath, { limitInputPixels: 1_000_000_000 }).metadata();
+        width = metadata.width ?? 0;
+        height = metadata.height ?? 0;
+        if (metadata.orientation && metadata.orientation >= 5) [width, height] = [height, width];
+      }
     } catch {
       // HEIC dimensions and EXIF can still be recovered by exifr below.
     }

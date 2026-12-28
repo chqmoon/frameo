@@ -9,8 +9,11 @@ import { config } from '../../config.js';
 import { AppError, NotFoundError } from '../../shared/errors.js';
 import { resolvePhotoPath } from '../../shared/paths.js';
 import type { SettingsService } from '../settings/settings.service.js';
+import { decodeBmp } from './bmp.js';
 
 sharp.concurrency(config.IMAGE_CONCURRENCY);
+
+const MAX_ANIMATED_GIF_BYTES = 50 * 1024 * 1024;
 
 export interface PhotoDto {
   id: string;
@@ -129,10 +132,24 @@ export class PhotosService {
     return this.toDto(this.get(id));
   }
 
-  async image(id: string, options: ImageOptions) {
+  async image(id: string, options: ImageOptions): Promise<{
+    stream: NodeJS.ReadableStream;
+    size: number;
+    contentType?: string;
+    cacheControl?: string;
+  }> {
     const photo = this.get(id);
     const absolutePath = resolvePhotoPath(config.photosDir, photo.path);
-    await stat(absolutePath);
+    const sourceStat = await stat(absolutePath);
+    if (options.variant === 'display' && photo.extension === 'gif' && sourceStat.size <= MAX_ANIMATED_GIF_BYTES
+      && await this.isAnimatedGif(absolutePath)) {
+      return {
+        stream: createReadStream(absolutePath),
+        size: sourceStat.size,
+        contentType: 'image/gif',
+        cacheControl: 'public, max-age=86400',
+      };
+    }
     const current = this.settings.get();
     const maxResolution = current.display.maxResolution;
     const width = Math.min(options.viewportWidth ?? maxResolution, maxResolution);
@@ -182,12 +199,20 @@ export class PhotosService {
     try {
       await mkdir(directory, { recursive: true });
       let input: string | Buffer = sourcePath;
-      if (extension === 'heic' || extension === 'heif') {
+      let rawInput: { width: number; height: number; channels: 4 } | undefined;
+      if (extension === 'heic' || extension === 'heif' || extension === 'bmp') {
         const { readFile } = await import('node:fs/promises');
-        input = await convertHeic({ buffer: await readFile(sourcePath), format: 'JPEG', quality: 0.95 });
+        const buffer = await readFile(sourcePath);
+        if (extension === 'bmp') {
+          const bitmap = decodeBmp(buffer);
+          input = bitmap.data;
+          rawInput = { width: bitmap.width, height: bitmap.height, channels: 4 };
+        } else {
+          input = await convertHeic({ buffer, format: 'JPEG', quality: 0.95 });
+        }
       }
       const isThumb = variant === 'thumb';
-      await sharp(input, { limitInputPixels: 1_000_000_000 })
+      await sharp(input, { limitInputPixels: 1_000_000_000, ...(rawInput ? { raw: rawInput } : {}) })
         .rotate()
         .resize({
           width: isThumb ? 640 : width,
@@ -208,6 +233,15 @@ export class PhotosService {
       });
     } finally {
       this.releaseRenderSlot();
+    }
+  }
+
+  private async isAnimatedGif(sourcePath: string): Promise<boolean> {
+    try {
+      const metadata = await sharp(sourcePath, { animated: true, limitInputPixels: 1_000_000_000 }).metadata();
+      return metadata.format === 'gif' && (metadata.pages ?? 1) > 1;
+    } catch {
+      return false;
     }
   }
 
