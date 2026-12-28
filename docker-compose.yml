@@ -1,0 +1,42 @@
+name: frameo
+services:
+  frameo:
+    image: stark324/frameo:latest
+    container_name: frameo
+    restart: unless-stopped
+    ports:
+      - "18988:8787"             # 宿主机访问端口
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8787
+      PHOTOS_DIR: /photos
+      DATA_DIR: /data
+      PUBLIC_DIR: /app/client/dist
+      TZ: Asia/Shanghai
+      LOG_LEVEL: info
+      IMAGE_CONCURRENCY: 2
+    volumes:
+      # 照片所在目录或整个共享文件夹（支持整盘/整共享挂载，后台可再勾选子目录）
+      - /path/to/photos:/photos:ro
+      # Frameo 自身数据目录（存索引数据库与缩略图缓存），勿放在照片目录内
+      - /path/to/frameo/data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 1.5
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
