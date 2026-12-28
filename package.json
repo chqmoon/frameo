@@ -1,6 +1,6 @@
 {
   "name": "frameo",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "A calm, self-hosted digital photo frame for iPad and NAS.",
   "workspaces": [
