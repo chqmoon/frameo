@@ -443,7 +443,7 @@ export function PhotoFrame({ settings, variant = 'preview', onOpenSettings, refr
     >
       <div className="frame-stage">
       {nightActive ? (
-        <div className={`night-screen night-${settings.night.mode}`}>
+        <div className={`night-screen night-mode-${settings.night.mode}`}>
           {settings.night.mode === 'clock' && (
             <div className="night-clock" style={{ opacity: settings.night.brightness / 100 }}>
               <Clock3 />
