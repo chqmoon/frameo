@@ -124,7 +124,7 @@ export function LibraryPage({ settings, onChange, status, onSave, onStatus }: {
         </section>
         <div className="library-side">
           <section className="safety-note"><ShieldCheck /><div><strong>原图安全是默认行为</strong><p>照片目录以只读方式挂载。收藏、隐藏和设置只写入 Frameo 自己的数据库，绝不重命名或删除原图。</p></div></section>
-          <section className="format-note"><span>支持格式</span><p>JPG、PNG、WebP、AVIF、TIFF、BMP（8/24/32 位无压缩）</p><small>以上为已实测的静态图片格式；多帧 GIF 保留动画播放，HEIC / HEIF 尚未实测；暂不支持 MOV / MP4、Live Photo 视频片段与厂商动态照片。</small></section>
+          <section className="format-note"><span>支持格式</span><p>JPG、PNG、WebP、AVIF、TIFF、BMP（8/24/32 位无压缩）</p></section>
         </div>
       </div>
       <PhotoGrid refreshKey={status.lastScanAt} onChanged={() => void refreshStatus()} />
