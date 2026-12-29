@@ -1,23 +1,27 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
-import Fastify from 'fastify';
+import Fastify, { LogController } from 'fastify';
 import helmet from '@fastify/helmet';
 import fastifyStatic from '@fastify/static';
 import { ZodError } from 'zod';
 import { config } from './config.js';
+import { CacheManager } from './shared/cache.js';
+import { createPrettyStream } from './shared/log-format.js';
 import { createDatabase } from './db.js';
 import { AppError } from './shared/errors.js';
 import { eventBus, type FrameoEvent } from './shared/events.js';
 import { registerHealthRoutes } from './features/health/health.routes.js';
 import { LibraryService } from './features/library/library.service.js';
 import { registerLibraryRoutes } from './features/library/library.routes.js';
+import { MotionService } from './features/motion/motion.service.js';
 import { PhotosService } from './features/photos/photos.service.js';
 import { registerPhotosRoutes } from './features/photos/photos.routes.js';
 import { SettingsService } from './features/settings/settings.service.js';
 import { registerSettingsRoutes } from './features/settings/settings.routes.js';
 import { WeatherService } from './features/weather/weather.service.js';
 import { registerWeatherRoutes } from './features/weather/weather.routes.js';
+import { registerSystemRoutes } from './features/system/system.routes.js';
 
 export interface AppContext {
   app: FastifyInstance;
@@ -25,7 +29,9 @@ export interface AppContext {
   settings: SettingsService;
   library: LibraryService;
   photos: PhotosService;
+  motion: MotionService;
   weather: WeatherService;
+  cache: CacheManager;
 }
 
 export async function buildApp(): Promise<AppContext> {
@@ -33,16 +39,36 @@ export async function buildApp(): Promise<AppContext> {
     logger: {
       level: config.LOG_LEVEL,
       redact: { paths: ['req.headers.authorization', 'req.headers.cookie'], censor: '[redacted]' },
+      ...(config.LOG_FORMAT === 'pretty' ? { stream: createPrettyStream() } : {}),
     },
+    logController: new LogController({ disableRequestLogging: true }),
     genReqId: () => randomUUID(),
     bodyLimit: 1_048_576,
     trustProxy: false,
   });
   const db = createDatabase();
-  const settings = new SettingsService(db);
-  const library = new LibraryService(db, settings);
-  const photos = new PhotosService(db, settings);
+  const cache = new CacheManager(app.log);
+  const settings = new SettingsService(db, app.log);
+  const library = new LibraryService(db, settings, app.log);
+  const photos = new PhotosService(db, settings, app.log, cache);
+  const motion = new MotionService(db, app.log, cache);
   const weather = new WeatherService(settings);
+
+  const quietPaths = new Set(['/api/library/status', '/api/events']);
+  app.addHook('onResponse', (request, reply, done) => {
+    const url = request.raw.url ?? '';
+    if (!url.startsWith('/api/')) return done();
+    const path = url.split('?')[0] ?? url;
+    if (quietPaths.has(path)) return done();
+    const isMedia = /^\/api\/photos\/[a-f0-9]{24}\/(image|motion)$/.test(path);
+    const ms = Math.round(reply.elapsedTime);
+    const summary = `${request.method} ${url} ${reply.statusCode} · ${ms} ms`;
+    if (reply.statusCode >= 500) app.log.error(summary);
+    else if (reply.statusCode >= 400 || ms > 2000) app.log.warn(summary);
+    else if (isMedia) app.log.debug(summary);
+    else app.log.info(summary);
+    return done();
+  });
 
   await app.register(helmet, {
     crossOriginResourcePolicy: { policy: 'same-origin' },
@@ -67,8 +93,9 @@ export async function buildApp(): Promise<AppContext> {
   registerHealthRoutes(app, db, library);
   registerSettingsRoutes(app, settings);
   registerLibraryRoutes(app, library);
-  registerPhotosRoutes(app, photos);
+  registerPhotosRoutes(app, photos, motion);
   registerWeatherRoutes(app, weather);
+  registerSystemRoutes(app, { db, settings, cache, motion });
 
   app.get('/api/events', (request, reply) => {
     reply.hijack();
@@ -139,5 +166,7 @@ export async function buildApp(): Promise<AppContext> {
     db.close();
   });
 
-  return { app, db, settings, library, photos, weather };
+  void cache.enforce().catch(() => undefined);
+
+  return { app, db, settings, library, photos, motion, weather, cache };
 }

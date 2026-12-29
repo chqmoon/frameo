@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, CheckCircle2, FolderCheck, FolderOpen, LoaderCircle, ScanLine, ShieldCheck, X } from 'lucide-react';
 import { api } from '../../api';
-import type { AppSettings, LibraryStatus } from '../../types';
+import type { AppSettings, LibraryStatus, SystemStatus } from '../../types';
 import { sourceName } from '../../utils';
 import { SettingRow, Toggle } from '../ui';
 import { DirectoryPicker } from './DirectoryPicker';
 import { PhotoGrid } from './PhotoGrid';
+
+function formatCacheSize(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  return `${Math.max(0, Math.round(bytes / 1024 ** 2))} MB`;
+}
 
 export function LibraryPage({ settings, onChange, status, onSave, onStatus }: {
   settings: AppSettings;
@@ -17,6 +22,13 @@ export function LibraryPage({ settings, onChange, status, onSave, onStatus }: {
   const [scanning, setScanning] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
+  const [system, setSystem] = useState<SystemStatus | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.systemStatus().then((value) => { if (!cancelled) setSystem(value); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [status.lastScanAt]);
 
   const updateSources = (sources: string[]) => {
     setActionMessage('');
@@ -124,7 +136,8 @@ export function LibraryPage({ settings, onChange, status, onSave, onStatus }: {
         </section>
         <div className="library-side">
           <section className="safety-note"><ShieldCheck /><div><strong>原图安全是默认行为</strong><p>照片目录以只读方式挂载。收藏、隐藏和设置只写入 Frameo 自己的数据库，绝不重命名或删除原图。</p></div></section>
-          <section className="format-note"><span>支持格式</span><p>JPG、PNG、WebP、AVIF、TIFF、BMP（8/24/32 位无压缩）</p></section>
+          <section className="format-note"><span>支持格式</span><p>JPG、PNG、WebP、AVIF、TIFF、BMP（8/24/32 位无压缩）</p><p>实况照片与手机动态照片支持动态播放，可在播放设置切换仅静态 / 静音 / 含声。</p></section>
+          {system && <section className="format-note"><span>本地缓存</span><p>{formatCacheSize(system.cache.bytes)} / {formatCacheSize(system.cache.limitBytes)}，超出上限自动清理最久未使用的派生文件，原图不受影响。</p></section>}
         </div>
       </div>
       <PhotoGrid refreshKey={status.lastScanAt} onChanged={() => void refreshStatus()} />

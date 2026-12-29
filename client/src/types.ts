@@ -1,5 +1,24 @@
 export type Transition = 'kenburns' | 'fade' | 'slide' | 'depth' | 'reveal' | 'iris' | 'random';
 export type FitMode = 'blur' | 'contain' | 'cover' | 'tile';
+export type LivePhotoMode = 'static' | 'silent' | 'full';
+
+export interface SystemStatus {
+  version: string;
+  uptimeSeconds: number;
+  memoryRssBytes: number;
+  photos: number;
+  motionPhotos: number;
+  cache: {
+    files: number;
+    bytes: number;
+    imageFiles: number;
+    imageBytes: number;
+    motionFiles: number;
+    motionBytes: number;
+    limitBytes: number;
+  };
+  motion: { ffmpeg: string | null; transcodes: number; failures: number; cacheHits: number };
+}
 
 export interface AppSettings {
   sources: string[];
@@ -10,6 +29,7 @@ export interface AppSettings {
     order: 'shuffle' | 'newest' | 'oldest' | 'path';
     fit: FitMode;
     motion: boolean;
+    livePhotoMode: LivePhotoMode;
   };
   filters: {
     orientation: 'all' | 'landscape' | 'portrait' | 'square';
@@ -65,6 +85,7 @@ export interface Photo {
   longitude: number | null;
   hidden: boolean;
   favorite: boolean;
+  hasMotion: boolean;
   url: string;
   thumbUrl: string;
 }

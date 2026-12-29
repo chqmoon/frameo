@@ -18,6 +18,7 @@ export const settingsSchema = z.object({
     order: z.enum(['shuffle', 'newest', 'oldest', 'path']),
     fit: z.enum(['blur', 'contain', 'cover', 'tile']),
     motion: z.boolean(),
+    livePhotoMode: z.enum(['static', 'silent', 'full']).default('silent'),
   }),
   filters: z.object({
     orientation: z.enum(['all', 'landscape', 'portrait', 'square']),
@@ -67,6 +68,7 @@ export const defaultSettings: AppSettings = {
     order: 'shuffle',
     fit: 'blur',
     motion: true,
+    livePhotoMode: 'silent',
   },
   filters: {
     orientation: 'all',

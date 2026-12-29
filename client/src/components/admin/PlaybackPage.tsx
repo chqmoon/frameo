@@ -39,6 +39,11 @@ export function PlaybackPage({ settings, onChange }: { settings: AppSettings; on
               { value: 'oldest', label: '最早优先' }, { value: 'path', label: '按文件路径' },
             ]} onChange={(value) => onChange({ ...settings, playback: { ...playback, order: value } })} />
           </SettingRow>
+          <SettingRow title="动态照片播放" description="实况照片与手机动态照片；首次播放需后台转码，之后自动缓存" stacked>
+            <Segmented label="动态照片播放" value={playback.livePhotoMode} options={[
+              { value: 'static', label: '仅静态' }, { value: 'silent', label: '静音动态' }, { value: 'full', label: '完整含声' },
+            ]} onChange={(value) => onChange({ ...settings, playback: { ...playback, livePhotoMode: value } })} />
+          </SettingRow>
         </section>
 
         <section className="panel settings-section">

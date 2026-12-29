@@ -20,6 +20,11 @@ export interface PhotoRecord {
   longitude: number | null;
   hidden: boolean;
   favorite: boolean;
+  motionKind: 'none' | 'paired' | 'embedded';
+  motionPath: string | null;
+  motionStart: number | null;
+  motionLength: number | null;
+  motionFingerprint: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -41,6 +46,11 @@ interface PhotoRow {
   longitude: number | null;
   hidden: number;
   favorite: number;
+  motion_kind: 'none' | 'paired' | 'embedded';
+  motion_path: string | null;
+  motion_start: number | null;
+  motion_length: number | null;
+  motion_fingerprint: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -63,6 +73,11 @@ export function mapPhoto(row: PhotoRow): PhotoRecord {
     longitude: row.longitude,
     hidden: Boolean(row.hidden),
     favorite: Boolean(row.favorite),
+    motionKind: row.motion_kind ?? 'none',
+    motionPath: row.motion_path ?? null,
+    motionStart: row.motion_start ?? null,
+    motionLength: row.motion_length ?? null,
+    motionFingerprint: row.motion_fingerprint ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -113,6 +128,18 @@ export function createDatabase(path = join(config.dataDir, 'frameo.db')) {
     CREATE INDEX IF NOT EXISTS idx_photos_taken_at ON photos(taken_at);
     CREATE INDEX IF NOT EXISTS idx_photos_flags ON photos(hidden, favorite);
   `);
+
+  const columns = new Set((db.prepare('PRAGMA table_info(photos)').all() as Array<{ name: string }>).map((column) => column.name));
+  const migrations: Array<[string, string]> = [
+    ['motion_kind', "TEXT NOT NULL DEFAULT 'none'"],
+    ['motion_path', 'TEXT'],
+    ['motion_start', 'INTEGER'],
+    ['motion_length', 'INTEGER'],
+    ['motion_fingerprint', 'TEXT'],
+  ];
+  for (const [name, definition] of migrations) {
+    if (!columns.has(name)) db.exec(`ALTER TABLE photos ADD COLUMN ${name} ${definition}`);
+  }
 
   return db;
 }

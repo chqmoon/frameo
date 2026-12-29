@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronLeft, ChevronRight, CircleAlert, Clock3, Images, MapPin, Maximize2, Minimize2,
+  Aperture, ChevronLeft, ChevronRight, CircleAlert, Clock3, Images, MapPin, Maximize2, Minimize2,
   Pause, Play, RotateCw, Settings2, SunMedium,
 } from 'lucide-react';
 import { api, displayUrl } from '../api';
 import { CalendarWidget, WeatherWidget, lunarDateText } from './AmbientWidgets';
 import { useClock } from '../hooks/useClock';
 import { useWakeLock } from '../hooks/useWakeLock';
-import type { AppSettings, Photo, Transition } from '../types';
+import type { AppSettings, LivePhotoMode, Photo, Transition } from '../types';
 import { formatPhotoDate, isNightMode } from '../utils';
 
 interface PhotoFrameProps {
@@ -26,6 +26,8 @@ interface PhotoLayerProps {
   direction: number;
   motionIndex: number;
   viewport: { width: number; height: number };
+  livePhotoMode: LivePhotoMode;
+  nightActive: boolean;
   onLoad: () => void;
   onError: () => void;
 }
@@ -46,14 +48,22 @@ const motionPresets = [
   [{ transform: 'scale(1.14) translate3d(-1%, 1%, 0)' }, { transform: 'scale(1.04) translate3d(1%, -1%, 0)' }],
 ];
 
-function PhotoLayer({ photo, settings, active, loaded, transition, direction, motionIndex, viewport, onLoad, onError }: PhotoLayerProps) {
+function PhotoLayer({
+  photo, settings, active, loaded, transition, direction, motionIndex, viewport,
+  livePhotoMode, nightActive, onLoad, onError,
+}: PhotoLayerProps) {
   const imageRef = useRef<HTMLImageElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [motionVisible, setMotionVisible] = useState(false);
+  const [motionFailed, setMotionFailed] = useState(false);
   const url = useMemo(() => displayUrl(photo, viewport), [photo, viewport]);
   const fit = settings.playback.fit;
+  const showMotion = active && photo.hasMotion && livePhotoMode !== 'static' && !nightActive && !motionFailed;
+  const motionUrl = showMotion ? `/api/photos/${photo.id}/motion?mode=${livePhotoMode}` : '';
 
   useEffect(() => {
-    if (!active || !isLoaded || !settings.playback.motion || fit === 'tile') return;
+    if (!active || !isLoaded || showMotion || !settings.playback.motion || fit === 'tile') return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const image = imageRef.current;
     if (!image?.animate) return;
@@ -64,7 +74,33 @@ function PhotoLayer({ photo, settings, active, loaded, transition, direction, mo
       fill: 'forwards',
     });
     return () => animation.cancel();
-  }, [active, fit, isLoaded, motionIndex, photo.id, settings.playback.intervalSeconds, settings.playback.motion, settings.playback.transitionMs]);
+  }, [active, fit, isLoaded, motionIndex, photo.id, settings.playback.intervalSeconds, settings.playback.motion, settings.playback.transitionMs, showMotion]);
+
+  useEffect(() => {
+    setMotionVisible(false);
+    if (!showMotion) return;
+    const video = videoRef.current;
+    if (!video) return;
+    let cancelled = false;
+    video.muted = livePhotoMode === 'silent';
+    const start = () => {
+      void video.play().then(() => {
+        if (!cancelled) setMotionVisible(true);
+      }).catch(() => {
+        if (cancelled) return;
+        if (livePhotoMode !== 'full') { setMotionFailed(true); return; }
+        video.muted = true;
+        void video.play().then(() => {
+          if (!cancelled) setMotionVisible(true);
+        }).catch(() => setMotionFailed(true));
+      });
+    };
+    start();
+    return () => {
+      cancelled = true;
+      video.pause();
+    };
+  }, [showMotion, livePhotoMode, motionUrl]);
 
   const handleLoad = () => {
     setIsLoaded(true);
@@ -93,6 +129,18 @@ function PhotoLayer({ photo, settings, active, loaded, transition, direction, mo
           draggable={false}
           onLoad={handleLoad}
           onError={active ? onError : undefined}
+        />
+      )}
+      {showMotion && (
+        <video
+          ref={videoRef}
+          className={`motion-video fit-${fit} ${motionVisible ? 'visible' : ''}`}
+          src={motionUrl}
+          muted={livePhotoMode === 'silent'}
+          playsInline
+          preload="auto"
+          onEnded={() => setMotionVisible(false)}
+          onError={() => setMotionFailed(true)}
         />
       )}
     </div>
@@ -461,6 +509,7 @@ export function PhotoFrame({ settings, variant = 'preview', onOpenSettings, refr
               key={`previous-${previous.id}-${slideKey}`}
               photo={previous} settings={settings} active={false} loaded
               transition={resolvedTransition} direction={direction} motionIndex={slideKey - 1} viewport={viewport}
+              livePhotoMode={settings.playback.livePhotoMode} nightActive={nightActive}
               onLoad={() => undefined} onError={() => undefined}
             />
           )}
@@ -468,10 +517,14 @@ export function PhotoFrame({ settings, variant = 'preview', onOpenSettings, refr
             key={`${current.id}-${slideKey}`}
             photo={current} settings={settings} active loaded={loaded}
             transition={resolvedTransition} direction={direction} motionIndex={slideKey} viewport={viewport}
+            livePhotoMode={settings.playback.livePhotoMode} nightActive={nightActive}
             onLoad={() => setLoaded(true)}
             onError={() => setLoadError(`无法加载「${current.filename}」，即将跳过`)}
           />
           <div className="frame-vignette" />
+          {current.hasMotion && settings.playback.livePhotoMode !== 'static' && !nightActive && (
+            <div className="motion-badge" aria-label="动态照片"><Aperture /><span>动态照片</span></div>
+          )}
           <WeatherWidget settings={settings} />
           {settings.overlay.photoInfo && (
             <div className="frame-photo-info">

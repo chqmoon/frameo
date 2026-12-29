@@ -4,10 +4,13 @@ import { mkdir, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import convertHeic from 'heic-convert';
 import sharp from 'sharp';
+import type { FastifyBaseLogger } from 'fastify';
 import { mapPhoto, type AppDatabase, type PhotoRecord, type PhotoRow } from '../../db.js';
 import { config } from '../../config.js';
+import { CacheManager } from '../../shared/cache.js';
 import { AppError, NotFoundError } from '../../shared/errors.js';
 import { resolvePhotoPath } from '../../shared/paths.js';
+import { bucketViewport } from '../../shared/viewport.js';
 import type { SettingsService } from '../settings/settings.service.js';
 import { decodeBmp } from './bmp.js';
 
@@ -29,6 +32,7 @@ export interface PhotoDto {
   longitude: number | null;
   hidden: boolean;
   favorite: boolean;
+  hasMotion: boolean;
   url: string;
   thumbUrl: string;
 }
@@ -54,6 +58,8 @@ export class PhotosService {
   constructor(
     private readonly db: AppDatabase,
     private readonly settings: SettingsService,
+    private readonly log: FastifyBaseLogger,
+    private readonly cache: CacheManager,
   ) {}
 
   list(options: ListOptions) {
@@ -152,8 +158,8 @@ export class PhotosService {
     }
     const current = this.settings.get();
     const maxResolution = current.display.maxResolution;
-    const width = Math.min(options.viewportWidth ?? maxResolution, maxResolution);
-    const height = Math.min(options.viewportHeight ?? maxResolution, maxResolution);
+    const width = bucketViewport(options.viewportWidth ?? maxResolution, maxResolution);
+    const height = bucketViewport(options.viewportHeight ?? maxResolution, maxResolution);
     const quality = current.display.quality;
     const key = createHash('sha256').update(JSON.stringify({
       id: photo.id,
@@ -168,7 +174,10 @@ export class PhotosService {
 
     try {
       const info = await stat(outputPath);
-      if (info.size > 0) return { stream: createReadStream(outputPath), size: info.size };
+      if (info.size > 0) {
+        this.cache.touch(outputPath);
+        return { stream: createReadStream(outputPath), size: info.size };
+      }
     } catch {
       // Cache miss: render below.
     }
@@ -179,7 +188,14 @@ export class PhotosService {
         .finally(() => this.inFlight.delete(outputPath));
       this.inFlight.set(outputPath, pending);
     }
-    const cachedPath = await pending;
+    let cachedPath: string;
+    try {
+      cachedPath = await pending;
+    } catch (error) {
+      this.log.warn({ photo: photo.filename, variant: options.variant, err: error }, '照片派生图生成失败');
+      throw error;
+    }
+    this.cache.scheduleEnforce();
     const info = await stat(cachedPath);
     return { stream: createReadStream(cachedPath), size: info.size };
   }
@@ -262,6 +278,7 @@ export class PhotosService {
   private toDto(photo: PhotoRecord): PhotoDto {
     return {
       ...photo,
+      hasMotion: photo.motionKind !== 'none',
       takenAt: photo.takenAt ?? new Date(photo.mtimeMs).toISOString(),
       url: `/api/photos/${photo.id}/image?variant=display`,
       thumbUrl: `/api/photos/${photo.id}/image?variant=thumb`,

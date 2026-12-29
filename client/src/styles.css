@@ -487,6 +487,10 @@ html.frame-route body { overscroll-behavior: none; }
 .photo-image.fit-blur, .photo-image.fit-contain { object-fit: contain; }
 .photo-image.fit-cover { object-fit: cover; }
 .photo-backdrop { object-fit: cover; filter: blur(52px) brightness(0.96) saturate(1.18); transform: scale(1.24); }
+.motion-video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-position: center; opacity: 0; transition: opacity 260ms ease; pointer-events: none; }
+.motion-video.visible { opacity: 1; }
+.motion-video.fit-blur, .motion-video.fit-contain { object-fit: contain; }
+.motion-video.fit-cover, .motion-video.fit-tile { object-fit: cover; }
 .photo-tile { position: absolute; inset: 0; background-position: center; background-repeat: repeat; }
 .photo-probe { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
 .frame-vignette { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(180deg, rgba(9,12,9,0.24) 0%, transparent 24%, transparent 65%, rgba(8,11,8,0.48) 100%); }
@@ -523,6 +527,9 @@ html.frame-route body { overscroll-behavior: none; }
 .frame-photo-info small svg { width: 11px; height: 11px; }
 .preview-badge { position: absolute; z-index: 5; top: 18px; left: 16px; display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid rgba(255,255,255,0.15); border-radius: 999px; background: rgba(26,31,25,0.2); color: rgba(255,255,255,0.8); font-size: 9px; backdrop-filter: blur(12px); }
 .preview-badge span { width: 5px; height: 5px; border-radius: 50%; background: #b7c8af; }
+.motion-badge { position: absolute; z-index: 5; top: max(20px, env(safe-area-inset-top)); left: max(24px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 6px; padding: 7px 11px; border: 1px solid rgba(255,255,255,0.18); border-radius: 999px; background: rgba(26,31,25,0.42); color: rgba(255,255,255,0.9); font-size: clamp(9px, 0.9vw, 11px); letter-spacing: 0.03em; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); pointer-events: none; }
+.motion-badge svg { width: 13px; height: 13px; stroke-width: 1.7; }
+.frame-preview .motion-badge { top: 54px; left: 16px; }
 .frame-controls { position: absolute; z-index: 10; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 5px; padding: 7px; border: 1px solid rgba(255,255,255,0.15); border-radius: 999px; background: rgba(25,29,24,0.48); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 12px 30px rgba(0,0,0,0.16); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); opacity: 0; pointer-events: none; transform: translate(-50%, 12px); transition: opacity 250ms, transform 250ms var(--ease); }
 .frame-controls.visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 .frame-controls button { width: 37px; height: 37px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: rgba(255,255,255,0.86); cursor: pointer; transition: background 180ms, transform 180ms; }

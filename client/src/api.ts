@@ -1,4 +1,4 @@
-import type { AppSettings, DirectoryListing, LibraryStatus, Photo, PhotoList, WeatherData, WeatherLocation } from './types';
+import type { AppSettings, DirectoryListing, LibraryStatus, Photo, PhotoList, SystemStatus, WeatherData, WeatherLocation } from './types';
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number, public readonly requestId?: string) {
@@ -38,6 +38,7 @@ export const api = {
     body: JSON.stringify(settings),
   }),
   status: () => request<LibraryStatus>('/api/library/status'),
+  systemStatus: () => request<SystemStatus>('/api/system/status'),
   browse: (path = '') => request<DirectoryListing>(`/api/fs?path=${encodeURIComponent(path)}`),
   scan: () => request<{ message: string; status: LibraryStatus }>('/api/library/scan', { method: 'POST' }),
   playlist: () => request<{ items: Photo[]; total: number; generatedAt: string; truncated: boolean }>('/api/playlist'),

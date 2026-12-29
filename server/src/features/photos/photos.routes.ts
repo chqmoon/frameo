@@ -1,10 +1,13 @@
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { MotionService } from '../motion/motion.service.js';
 import type { PhotosService } from './photos.service.js';
 
 const idSchema = z.string().regex(/^[a-f0-9]{24}$/);
 
-export function registerPhotosRoutes(app: FastifyInstance, service: PhotosService): void {
+export function registerPhotosRoutes(app: FastifyInstance, service: PhotosService, motion: MotionService): void {
   app.get('/api/photos', async (request) => {
     const query = z.object({
       page: z.coerce.number().int().min(1).default(1),
@@ -43,5 +46,33 @@ export function registerPhotosRoutes(app: FastifyInstance, service: PhotosServic
       .header('Cache-Control', image.cacheControl ?? 'public, max-age=31536000, immutable')
       .header('X-Content-Type-Options', 'nosniff')
       .send(image.stream);
+  });
+
+  app.get('/api/photos/:id/motion', async (request, reply) => {
+    const params = z.object({ id: idSchema }).parse(request.params);
+    const query = z.object({ mode: z.enum(['silent', 'full']).default('silent') }).parse(request.query);
+    const filePath = await motion.ensureMotion(params.id, query.mode);
+    const total = (await stat(filePath)).size;
+    const headers = {
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+    };
+    const range = request.headers.range;
+    const match = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null;
+    if (match) {
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+        return reply.code(416).header('Content-Range', `bytes */${total}`).send();
+      }
+      return reply.code(206).type('video/mp4').headers(headers)
+        .header('Content-Range', `bytes ${start}-${end}/${total}`)
+        .header('Content-Length', end - start + 1)
+        .send(createReadStream(filePath, { start, end }));
+    }
+    return reply.type('video/mp4').headers(headers)
+      .header('Content-Length', total)
+      .send(createReadStream(filePath));
   });
 }

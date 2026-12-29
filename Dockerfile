@@ -26,7 +26,7 @@ ENV NODE_ENV=production \
     TZ=Asia/Shanghai \
     IMAGE_CONCURRENCY=2
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tini gosu \
+    && apt-get install -y --no-install-recommends tini gosu ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=production-dependencies /app/node_modules ./node_modules

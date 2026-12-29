@@ -1,10 +1,11 @@
+import type { FastifyBaseLogger } from 'fastify';
 import type { AppDatabase } from '../../db.js';
 import { eventBus } from '../../shared/events.js';
 import { normalizeRelativePath } from '../../shared/paths.js';
 import { defaultSettings, settingsSchema, type AppSettings, type SettingsPatch } from './settings.schema.js';
 
 export class SettingsService {
-  constructor(private readonly db: AppDatabase) {}
+  constructor(private readonly db: AppDatabase, private readonly log?: FastifyBaseLogger) {}
 
   get(): AppSettings {
     const row = this.db.prepare("SELECT value FROM settings WHERE key = 'app'").get() as { value: string } | undefined;
@@ -32,6 +33,9 @@ export class SettingsService {
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
     `).run(JSON.stringify(next));
     eventBus.publish({ type: 'settings', data: next });
+    const sections = (Object.keys(next) as Array<keyof AppSettings>)
+      .filter((key) => JSON.stringify(next[key]) !== JSON.stringify(current[key]));
+    if (sections.length > 0) this.log?.info({ sections: sections.join(', ') }, '设置已更新并实时生效');
     return next;
   }
 

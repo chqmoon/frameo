@@ -13,6 +13,9 @@ const envSchema = z.object({
     resolve(dirname(fileURLToPath(import.meta.url)), '../../client/dist'),
   ),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),
+  CACHE_MAX_MB: z.coerce.number().int().min(128).max(102400).default(2048),
+  STATUS_LOG_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(10),
   IMAGE_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
   TZ: z.string().default('Asia/Shanghai'),
 });
