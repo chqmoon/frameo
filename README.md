@@ -111,13 +111,13 @@ docker run -d \
 
 ### 版本与升级
 
-当前版本 `1.0.2`，修复记录见 [CHANGELOG.md](CHANGELOG.md)。升级时 `/data` 中的照片索引、收藏、隐藏与设置原样保留，无需重新扫描：
+当前版本 `1.1.0`，修复记录见 [CHANGELOG.md](CHANGELOG.md)。升级时 `/data` 中的照片索引、收藏、隐藏与设置原样保留，无需重新扫描：
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-升级后访问 `http://localhost:18988/health`，返回 `"version":"1.0.2"` 即为新版；需要固定版本时可将镜像标签改为 `stark324/frameo:1.0.2`。
+升级后访问 `http://localhost:18988/health`，返回 `"version":"1.1.0"` 即为新版；需要固定版本时可将镜像标签改为 `stark324/frameo:1.1.0`。
 
 ### 配置项说明
 

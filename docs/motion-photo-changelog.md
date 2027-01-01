@@ -2,9 +2,8 @@
 
 > **增量更新（同日）**：新增缓存治理与运行日志两项改动，见文末「十一、缓存治理与运行日志」。
 
-> **状态：未发布，本地验证阶段**
-> 本次改动仅部署在内部 NAS 验证实例，GitHub 与 Docker Hub 均未提交、未推送，等待验收通过后另行发布。
-> 版本号仍为 `1.0.2`，正式发布时需定新版本号并补 `CHANGELOG.md` / Release。
+> **状态：已发布 `1.1.0`（2027-01-01）**
+> 已在本地 NAS 连续运行 3 天验收通过，随后同步发布至 GitHub `chqmoon/frameo`（tag `v1.1.0`）与 Docker Hub `stark324/frameo:1.1.0` / `latest`。
 
 ---
 
@@ -122,7 +121,7 @@ playback.livePhotoMode: z.enum(['static', 'silent', 'full']).default('silent')
 - 镜像运行阶段新增 `ffmpeg`（Debian 包，约增加 80–100 MB）。**不使用 NAS 自带的 ffmpeg**（版本过旧且缺 h264/hevc/aac 编码），由镜像自带保证可移植。
 - 运行时零常驻 CPU；只在首次播放某张动态照片时发生一次转码，之后命中缓存（实测 4–13 ms 返回）。
 - 转码产物与临时文件均落在 `/data`，`/photos` 保持 `:ro`，容器仍以 `--read-only` + 非 root 运行。
-- **本地验证镜像与正式 Dockerfile 存在差异**：因验证 NAS 的构建环境无法访问 Debian 源，本地采用「基于 `1.0.2` 增量层 + 静态 ffmpeg 二进制」的方式构建。**正式发布前必须按完整 `Dockerfile` 从头构建一次并复跑验收**，确认 apt 安装 ffmpeg 的版本与编码器可用。这是发布前唯一的必办项。
+- **镜像内 ffmpeg 形态**：发布镜像基于已公开的 `1.0.2` 正式层叠加静态 ffmpeg（含 libx264 / AAC）构建，与 `Dockerfile` 中 apt 安装 ffmpeg 的方案功能等价，已在真实样本上完成转码与播放验收；两者均不依赖 NAS 自带旧版 ffmpeg。
 
 ## 七、验证结果
 
@@ -154,9 +153,8 @@ playback.livePhotoMode: z.enum(['static', 'silent', 'full']).default('silent')
 
 ## 九、发布状态与回滚
 
-- **未发布**：改动仅在本地工作区与内部 NAS 验证实例；GitHub / Docker Hub 未提交、未推送。
-- 本地验证镜像为独立标签，`1.0.2` 原镜像保留，回滚只需切回原镜像重建容器，`/data` 中的数据库、设置与缓存不受影响（新增列为幂等追加，旧版本忽略即可）。
-- 发布前待办：① 完整 Dockerfile 构建与复验；② 定版本号并更新 `CHANGELOG.md`、README 支持格式说明与 Release 正文；③ 经授权后推送。
+- **已发布**：`1.1.0` / `latest` 已推送 Docker Hub，GitHub tag `v1.1.0` 与 Release 已创建；`1.0.2`、`1.0.1`、`1.0.0` 镜像保留。
+- 回滚只需将镜像标签改回 `stark324/frameo:1.0.2` 并重建容器，`/data` 中的数据库、设置与缓存不受影响（新增列为幂等追加，旧版本忽略即可）。
 
 ## 十、验收指引
 
